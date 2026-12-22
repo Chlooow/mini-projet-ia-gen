@@ -1,0 +1,13 @@
+[project]
+name = "mini-projet-ia-gen"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Makoundou Chloe Nsonde", email = "chloe.makoundou@tdf.fr" }
+]
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+mini-projet-ia-gen = "mini_projet_ia_gen:main"
