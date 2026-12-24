@@ -1,0 +1,8 @@
+Envoyer le zip des images (diffusion/ et gan/)	Toi
+Choisir les réussites et ratés, rédiger l'analyse	Moi, dès réception
+Script étapes / force / graine	Moi, si tu dis oui
+Lancer ce script sur Colab	Toi ou ton camarade
+Tester app.py avec Qwen et relire le texte	Toi
+Mettre à jour la ligne « Assistant », ajouter Qwen en section 8	Toi
+Justifier en deux phrases le DCGAN et la diffusion	Moi
+Commit, push, ouverture du rapport final pour vérifier	Toi
