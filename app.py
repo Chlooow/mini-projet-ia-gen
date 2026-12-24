@@ -1,4 +1,4 @@
-import base64, json, tempfile
+import base64, json, os, re, tempfile, urllib.request
 from datetime import datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -31,6 +31,40 @@ def findings():
             out.append(f"{k} vs A, {m.upper()} : {b[m][0]:.3f} contre {a[m][0]:.3f} (écart {d:+.3f}) : {v}.")
     return out or ["Aucun scénario synthétique évalué."]
 
+OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434")
+SYSTEM = ("Tu es un assistant de contrôle qualité. Réponds en français, en texte brut, 200 mots maximum, "
+          "en deux parties : Interprétation, puis Recommandations (3 au plus). Appuie-toi uniquement sur "
+          "les faits fournis, n'invente aucun chiffre et respecte les verdicts déjà calculés.")
+
+def ollama(route, payload=None):
+    data = json.dumps(payload).encode() if payload else None
+    with urllib.request.urlopen(urllib.request.Request(OLLAMA + route, data), timeout=300) as res:
+        return json.load(res)
+
+def numbers(t):
+    return {round(float(x.replace(",", ".")), 3) for x in re.findall(r"\d+(?:[.,]\d+)?", t)}
+
+def assistant():
+    meta = RES["meta"]
+    facts = "\n".join([
+        f"Test réel : {meta['n_test']} images dont {meta['n_test_defects']} défauts, {meta['seeds']} graines.",
+        "A : réel seul. B_gan et B_diffusion : réel plus images synthétiques.",
+        "Un défaut manqué est plus grave qu'une fausse alerte.",
+        *[f"{k} : " + ", ".join(f"{m} {v[m][0]:.3f}" for m in ("precision", "recall", "f1", "auroc"))
+          for k, v in RES["scenarios"].items()],
+        *findings(),
+        "Non étudiés : nombre d'étapes et force de diffusion."])
+    try:
+        model = os.getenv("OLLAMA_MODEL") or next(
+            m["name"] for m in ollama("/api/tags")["models"] if "qwen" in m["name"].lower())
+        answer = ollama("/api/generate", dict(model=model, system=SYSTEM, prompt=facts, stream=False,
+                                              think=False, options=dict(temperature=0.2)))["response"]
+    except (OSError, ValueError, KeyError, StopIteration):
+        return None
+    answer = re.sub(r"[*#`]", "", answer).strip()
+    unknown = sorted(numbers(answer) - numbers(facts) - {1, 2, 3})
+    return (model, answer, unknown) if answer else None
+
 def card(title, detail, color):
     return (f'<div class="verdict" style="--c:{color}"><strong>{title}</strong>'
             f'<span>{detail}</span></div>')
@@ -59,6 +93,15 @@ def report(r, who, decision, note):
     rows = [["scénario"] + keys] + [[k] + [f"{v[x][0]:.3f}" if x in keys[:4] else f"{v[x][0]:.0f}" for x in keys]
                                     for k, v in RES["scenarios"].items()]
     meta = RES["meta"]
+    llm = assistant()
+    if llm:
+        model, answer, unknown = llm
+        analysis = [text(f"Analyse générée par {model}, à valider", "Heading2"),
+                    *[text(line) for line in answer.splitlines() if line.strip()]]
+        if unknown:
+            analysis.append(text("Attention, nombres absents des résultats : " + ", ".join(f"{x:g}" for x in unknown)))
+    else:
+        analysis = [text("Assistant génératif indisponible : seules les règles ci-dessus s'appliquent.")]
     SimpleDocTemplate(f, leftMargin=30, rightMargin=30).build([
         PdfImage(str(LOGO), width=180, height=180 * 0.53, kind="proportional"),
         text("Rapport de contrôle qualité : bouteille", "Title"),
@@ -74,13 +117,28 @@ def report(r, who, decision, note):
                            ("FONTSIZE", (0, 0), (-1, -1), 8)]),
         Spacer(1, 12),
         *[text(x) for x in findings()],
+        Spacer(1, 12),
+        *analysis,
+        Spacer(1, 12),
         text("Limites : petit jeu de test ; découpage non officiel, scores non comparables au benchmark MVTec AD.")])
     return f
 
-def both(**kw):  # mêmes couleurs en mode clair et sombre
+def both(**kw):
     return {**kw, **{f"{k}_dark": v for k, v in kw.items() if not k.endswith("radius")}}
 
-THEME = gr.themes.Base(font=[gr.themes.GoogleFont("Plus Jakarta Sans"), "sans-serif"]).set(**both(
+DARK = dict(
+    body_background_fill="#0B0F24", body_text_color="#EEF0FA", body_text_color_subdued="#A6ADCB",
+    background_fill_primary="#151B38", background_fill_secondary="#0B0F24",
+    block_background_fill="#151B38", block_border_color="#2A3260",
+    block_label_background_fill="#151B38", block_label_text_color="#A6ADCB", block_title_text_color="#EEF0FA",
+    input_background_fill="#1D2446", input_border_color="#343D70", border_color_primary="#343D70",
+    checkbox_label_background_fill="#1D2446", checkbox_label_text_color="#EEF0FA",
+    checkbox_background_color="#151B38",
+    button_primary_background_fill_hover="#6769FF",
+    button_secondary_background_fill="#1D2446", button_secondary_text_color="#EEF0FA",
+    button_secondary_border_color="#6769FF")
+
+THEME = gr.themes.Base(font=[gr.themes.GoogleFont("Plus Jakarta Sans"), "sans-serif"]).set(**{**both(
     body_background_fill=MIST, body_text_color=NAVY, body_text_color_subdued=SLATE,
     background_fill_primary="white", background_fill_secondary=MIST,
     block_background_fill="white", block_border_color="#E1E4F0", block_radius="12px",
@@ -91,20 +149,20 @@ THEME = gr.themes.Base(font=[gr.themes.GoogleFont("Plus Jakarta Sans"), "sans-se
     button_primary_background_fill=INDIGO, button_primary_background_fill_hover=NAVY,
     button_primary_text_color="white",
     button_secondary_background_fill="white", button_secondary_text_color=NAVY,
-    button_secondary_border_color=NAVY))
+    button_secondary_border_color=NAVY), **{f"{k}_dark": v for k, v in DARK.items()}})
 
 CSS = """
 .gradio-container {max-width: 1060px !important; margin: auto !important}
 .brand {background: white; border-radius: 12px; padding: 16px; text-align: center}
 .brand img {width: min(320px, 80%); margin: auto}
 /* cadre de visée repris du logo */
-.verdict {--l: 28px; --w: 4px; padding: 28px; text-align: center; background-color: white;
+.verdict {--l: 28px; --w: 4px; padding: 28px; text-align: center; background-color: var(--block-background-fill);
   background-image: linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c));
   background-size: var(--l) var(--w), var(--w) var(--l), var(--l) var(--w), var(--w) var(--l), var(--l) var(--w), var(--w) var(--l), var(--l) var(--w), var(--w) var(--l);
   background-position: left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom;
   background-repeat: no-repeat}
 .verdict strong {display: block; font-size: 2rem; color: var(--c)}
-.verdict span {color: #5E6788}
+.verdict span {color: var(--body-text-color-subdued)}
 .credits {text-align: center}
 """
 
@@ -113,6 +171,8 @@ logo64 = base64.b64encode(LOGO.read_bytes()).decode()
 with gr.Blocks(title="VisionGuard AI") as demo:
     gr.HTML(f'<div class="brand"><img src="data:image/png;base64,{logo64}" '
             'alt="VisionGuard AI, contrôle qualité des bouteilles"></div>')
+    toggle = gr.Button("Mode clair / sombre", size="sm")
+    toggle.click(None, js="() => { document.body.classList.toggle('dark') }")
     state = gr.State()
 
     with gr.Row():

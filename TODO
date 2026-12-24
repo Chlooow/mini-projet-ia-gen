@@ -6,3 +6,6 @@ Tester app.py avec Qwen et relire le texte	Toi
 Mettre à jour la ligne « Assistant », ajouter Qwen en section 8	Toi
 Justifier en deux phrases le DCGAN et la diffusion	Moi
 Commit, push, ouverture du rapport final pour vérifier	Toi
+
+à rajouter
+Entraînement sur Google Colab (offre gratuite) : GPU T4, environ 12,7 Gio de RAM système alloués. La RAM réellement consommée n'a pas été mesurée.
