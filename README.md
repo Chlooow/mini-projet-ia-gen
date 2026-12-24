@@ -1,86 +1,51 @@
-# mini-projet-ia-gen
+# GenAI Quality Lab
 
-# Installation et configuration du projet
+Contrôle qualité de bouteilles (MVTec AD `bottle`) avec données synthétiques.
 
-## Prérequis
+## Architecture
 
-- Python (version compatible avec le projet)
-- [uv](https://docs.astral.sh/uv/)
+```mermaid
+flowchart LR
+  D[MVTec bottle] --> S[Split figé]
+  S -->|train seul| G[DCGAN] & F[Diffusion inpainting]
+  S --> C[ResNet18]
+  G & F --> C
+  C --> E[Test réel commun] --> UI[Gradio + rapport PDF validé]
+```
 
-## 1. Récupérer le projet
+## Installation
 
-Cloner le dépôt Git puis se placer à la racine du projet :
+Prérequis : [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone <url-du-depot>
 cd <nom-du-projet>
-```
-
-## 2. Installer les dépendances
-
-À la racine du projet, exécuter :
-
-```bash
 uv sync
 ```
 
-Cette commande permet de :
-- Créer automatiquement l'environnement virtuel `.venv` s'il n'existe pas.
-- Installer les dépendances définies dans `pyproject.toml`.
-- Respecter les versions verrouillées dans `uv.lock`.
+## Données
 
-**Important :** il est recommandé de conserver le fichier `uv.lock` dans le dépôt afin que tous les membres de l'équipe utilisent les mêmes versions de dépendances.
+Télécharger `bottle` sur https://www.mvtec.com/company/research/datasets/mvtec-ad et l'extraire dans `data/bottle`.
 
-## 3. Activer l'environnement virtuel (facultatif)
+## Lancement
 
-Il n'est pas nécessaire d'activer manuellement l'environnement pour utiliser `uv`.
-
-Pour exécuter une commande dans l'environnement du projet :
+Application seule (modèles `runs/*.pt` et `runs/results.json` requis) :
 
 ```bash
-uv run <commande>
+uv run python app.py
 ```
 
-Pour activer l'environnement manuellement :
-
-**Linux / macOS :**
-```bash
-source .venv/bin/activate
-```
-
-**Windows (PowerShell) :**
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-## 4. Ajouter une dépendance
-
-Pour ajouter une nouvelle bibliothèque :
+Chaîne complète (réécrit `runs/`) :
 
 ```bash
-uv add <nom-du-package>
+uv run python lab.py split
+uv run python lab.py gan
+uv run python lab.py diffusion   # GPU NVIDIA obligatoire
+uv run python lab.py train
 ```
 
-Exemple :
+Sur Colab, utiliser `demo.launch(share=True, theme=THEME, css=CSS)` dans `app.py`.
 
-```bash
-uv add pyspark
-```
+## Dépendances
 
-## 5. Synchroniser après une modification
-
-Si le fichier `pyproject.toml` ou `uv.lock` a été modifié, exécuter :
-
-```bash
-uv sync
-```
-
-L'environnement sera ainsi synchronisé avec les dépendances du projet.
-
----
-
-**À retenir :** après avoir récupéré le projet, une seule commande suffit normalement pour préparer l'environnement :
-
-```bash
-uv sync
-```
+`uv add <paquet>` pour ajouter ; versionner `pyproject.toml` et `uv.lock`.
