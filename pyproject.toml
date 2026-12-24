@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "detection de bouteilles defectueuses "
 readme = "README.md"
 authors = [
-    { name = "Makoundou Chloe Nsonde", email = "" }
+    { name = "Makoundou Chloe Nsonde", email = "" },
     { name = "Emmanuel D", email = "" }
 ]
 requires-python = ">=3.13"

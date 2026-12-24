@@ -75,6 +75,12 @@ uv run python src/lab.py gan
 uv run python src/lab.py diffusion   # GPU NVIDIA obligatoire
 uv run python src/lab.py train
 ```
+Assistant : 
+
+```
+copier .env.example en .env
+puis uv run --env-file .env python app.py
+```
 
 Sur Colab, utiliser `demo.launch(share=True, theme=THEME, css=CSS)` dans `app.py`.
 

@@ -31,15 +31,22 @@ def findings():
             out.append(f"{k} vs A, {m.upper()} : {b[m][0]:.3f} contre {a[m][0]:.3f} (écart {d:+.3f}) : {v}.")
     return out or ["Aucun scénario synthétique évalué."]
 
-OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434")
 SYSTEM = ("Tu es un assistant de contrôle qualité. Réponds en français, en texte brut, 200 mots maximum, "
           "en deux parties : Interprétation, puis Recommandations (3 au plus). Appuie-toi uniquement sur "
-          "les faits fournis, n'invente aucun chiffre et respecte les verdicts déjà calculés.")
+          "les faits fournis, n'invente aucun chiffre et respecte les verdicts déjà calculés. Le F1 n'est pas "
+          "l'exactitude. N'écris jamais « significatif » : aucun test statistique n'a été fait.")
 
-def ollama(route, payload=None):
-    data = json.dumps(payload).encode() if payload else None
-    with urllib.request.urlopen(urllib.request.Request(OLLAMA + route, data), timeout=300) as res:
-        return json.load(res)
+def ask(facts):
+    base = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1").rstrip("/")
+    model = os.getenv("LLM_MODEL", "qwen2.5:3b")
+    body = dict(model=model, temperature=0.2, messages=[
+        {"role": "system", "content": SYSTEM}, {"role": "user", "content": facts}])
+    # Sans User-Agent explicite, certaines API refusent la requête d'urllib (403).
+    headers = {"Authorization": f"Bearer {os.getenv('LLM_API_KEY', 'ollama')}",
+               "Content-Type": "application/json", "User-Agent": "genaibottle"}
+    req = urllib.request.Request(f"{base}/chat/completions", json.dumps(body).encode(), headers)
+    with urllib.request.urlopen(req, timeout=300) as res:
+        return model, json.load(res)["choices"][0]["message"]["content"]
 
 def numbers(t):
     return {round(float(x.replace(",", ".")), 3) for x in re.findall(r"\d+(?:[.,]\d+)?", t)}
@@ -53,17 +60,27 @@ def assistant():
         *[f"{k} : " + ", ".join(f"{m} {v[m][0]:.3f}" for m in ("precision", "recall", "f1", "auroc"))
           for k, v in RES["scenarios"].items()],
         *findings(),
+        *[f"{k} : {label} {'égal(e) à' if d == 0 else 'au-dessus de' if d > 0 else 'en dessous de'} A."
+          for k, v in RES["scenarios"].items() if k != "A_reel"
+          for m, label in (("precision", "précision"), ("recall", "rappel"))
+          for d in [round(v[m][0] - RES["scenarios"]["A_reel"][m][0], 3)]],
         "Non étudiés : nombre d'étapes et force de diffusion."])
     try:
-        model = os.getenv("OLLAMA_MODEL") or next(
-            m["name"] for m in ollama("/api/tags")["models"] if "qwen" in m["name"].lower())
-        answer = ollama("/api/generate", dict(model=model, system=SYSTEM, prompt=facts, stream=False,
-                                              think=False, options=dict(temperature=0.2)))["response"]
-    except (OSError, ValueError, KeyError, StopIteration):
+        model, answer = ask(facts)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"Assistant indisponible : {error}")
         return None
     answer = re.sub(r"[*#`]", "", answer).strip()
     unknown = sorted(numbers(answer) - numbers(facts) - {1, 2, 3})
     return (model, answer, unknown) if answer else None
+
+def interpret():
+    llm = assistant()
+    if not llm:
+        raise gr.Error("Assistant indisponible : vérifiez qu'Ollama est ouvert ou que le fichier .env est correct.")
+    model, answer, unknown = llm
+    warning = "\n\nNombres absents des résultats : " + ", ".join(f"{x:g}" for x in unknown) if unknown else ""
+    return f"Généré par {model}, à valider.\n\n{answer}{warning}"
 
 def card(title, detail, color):
     return (f'<div class="verdict" style="--c:{color}"><strong>{title}</strong>'
@@ -188,6 +205,10 @@ with gr.Blocks(title="VisionGuard AI") as demo:
             note = gr.Textbox(label="Commentaire")
             export = gr.Button("Exporter le rapport PDF")
             pdf = gr.File(label="Rapport")
+
+    ask_button = gr.Button("Interpréter les résultats")
+    analysis_box = gr.Textbox(label="Analyse de l'assistant (résultats sur le test réel)", lines=10)
+    ask_button.click(interpret, None, analysis_box)
 
     gr.Markdown("Développé par [Chloé](https://github.com/Chlooow) & "
                 "[Emmanuel](https://github.com/Emmanuel-dev7), Master 2 Big Data, Paris 8",
