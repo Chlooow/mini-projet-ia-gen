@@ -1,5 +1,6 @@
 torch
 torchvision
+pandas
 diffusers
 transformers
 accelerate

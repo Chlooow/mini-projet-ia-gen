@@ -5,7 +5,7 @@ Contrôle qualité de bouteilles (MVTec AD `bottle`) avec données synthétiques
 ## Démo
 
 ## Architecture du projet
- 
+
 ```text
 .
 ├── app.py                # interface Gradio
