@@ -6,7 +6,7 @@ import gradio as gr, torch
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Image as PdfImage, Paragraph, SimpleDocTemplate, Spacer, Table
-import src.lab as lab
+import lab
 
 
 # Charte graphique

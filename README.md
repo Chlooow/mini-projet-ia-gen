@@ -4,7 +4,24 @@ Contrôle qualité de bouteilles (MVTec AD `bottle`) avec données synthétiques
 
 ## Démo
 
-
+## Architecture du projet
+ 
+```text
+.
+├── app.py                # interface Gradio
+├── src/                  # data.py, lab.py, figures.py
+├── tests/                # tests unitaires
+├── data/                 # dataset (hors Git)
+├── docs/                 # Rapport.docx, logo, énoncé, captures
+├── notebooks/
+├── report/
+├── results/
+├── runs/                 # découpage, modèles, métriques
+├── pyproject.toml
+├── uv.lock
+├── requirements.txt
+└── README.md
+```
 
 ## Architecture
 
@@ -53,10 +70,10 @@ uv run python app.py
 Chaîne complète (réécrit `runs/`) :
 
 ```bash
-uv run python lab.py split
-uv run python lab.py gan
-uv run python lab.py diffusion   # GPU NVIDIA obligatoire
-uv run python lab.py train
+uv run python src/lab.py split
+uv run python src/lab.py gan
+uv run python src/lab.py diffusion   # GPU NVIDIA obligatoire
+uv run python src/lab.py train
 ```
 
 Sur Colab, utiliser `demo.launch(share=True, theme=THEME, css=CSS)` dans `app.py`.
