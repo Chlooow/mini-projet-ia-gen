@@ -1,6 +1,10 @@
-# GenAI Quality Lab
+# GenAI Quality Lab : GenAIBottle
 
 Contrôle qualité de bouteilles (MVTec AD `bottle`) avec données synthétiques.
+
+## Démo
+
+
 
 ## Architecture
 
@@ -22,6 +26,17 @@ git clone <url-du-depot>
 cd <nom-du-projet>
 uv sync
 ```
+
+### Sans uv (venv et pip)
+
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Linux / macOS
+.venv\Scripts\Activate.ps1       # Windows (PowerShell)
+pip install -r requirements.txt
+```
+
+N'exécuter que la ligne d'activation de votre système. Remplacer ensuite `uv run python` par `python`. Les versions ne sont alors pas verrouillées par `uv.lock`.
 
 ## Données
 

@@ -6,7 +6,8 @@ import gradio as gr, torch
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Image as PdfImage, Paragraph, SimpleDocTemplate, Spacer, Table
-import lab
+import src.lab as lab
+
 
 # Charte graphique
 NAVY, INDIGO, TEAL, RED, MIST, SLATE = "#0F1B4C", "#4648F4", "#12856D", "#C4314B", "#F5F6FA", "#5E6788"
